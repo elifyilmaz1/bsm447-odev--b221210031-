@@ -1,24 +1,28 @@
 
 import React from 'react';
-
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
+  TouchableOpacity,
+  Alert,
 } from 'react-native';
 
-export default function PlanetDetailScreen({ route }) {
+import { useAppContext } from '../context/AppContext';
 
-  // Liste ekranından gelen gezegen bilgisi
+export default function PlanetDetailScreen({ route }) {
   const { planet } = route.params;
 
-  // Bilinmeyen değerleri düzenle
+  const { savedPlanets, savePlanet, removePlanet } = useAppContext();
+
+  const isSaved = savedPlanets.some(
+    item => item.url === planet.url
+  );
+
   function formatValue(value) {
     if (
-      value === undefined ||
-      value === null ||
-      value === '' ||
+      !value ||
       value === 'unknown' ||
       value === 'n/a'
     ) {
@@ -28,7 +32,24 @@ export default function PlanetDetailScreen({ route }) {
     return value;
   }
 
-  // Detay alanları
+  function handleRemove() {
+    Alert.alert(
+      'Kaydı Sil',
+      `${planet.name} kayıtlı gezegenlerden çıkarılsın mı?`,
+      [
+        {
+          text: 'Vazgeç',
+          style: 'cancel',
+        },
+        {
+          text: 'Evet, Sil',
+          style: 'destructive',
+          onPress: () => removePlanet(planet.url),
+        },
+      ]
+    );
+  }
+
   const details = [
     { label: 'İklim', value: planet.climate },
     { label: 'Nüfus', value: planet.population },
@@ -42,110 +63,83 @@ export default function PlanetDetailScreen({ route }) {
 
   return (
     <ScrollView style={styles.container}>
+      <Text style={styles.title}>{planet.name}</Text>
 
-      <View style={styles.header}>
-        <Text style={styles.planetName}>
-          {planet.name}
+      <TouchableOpacity
+        style={[
+          styles.saveButton,
+          isSaved && styles.removeButton,
+        ]}
+        onPress={() => {
+          if (isSaved) {
+            handleRemove();
+          } else {
+            savePlanet(planet);
+          }
+        }}
+      >
+        <Text style={styles.buttonText}>
+          {isSaved ? '★ Kaydedilenlerden Çıkar' : '☆ Gezegeni Kaydet'}
         </Text>
+      </TouchableOpacity>
 
-        <Text style={styles.subtitle}>
-          STAR WARS PLANET DATABASE
-        </Text>
-      </View>
+      {details.map((detail, index) => (
+        <View key={index} style={styles.card}>
+          <Text style={styles.label}>{detail.label}</Text>
 
-      <View style={styles.detailsContainer}>
-
-        <Text style={styles.sectionTitle}>
-          Gezegen Bilgileri
-        </Text>
-
-        {details.map((item, index) => (
-          <View key={index} style={styles.detailCard}>
-
-            <Text style={styles.detailLabel}>
-              {item.label}
-            </Text>
-
-            <Text style={styles.detailValue}>
-              {formatValue(item.value)}
-              {formatValue(item.value) !== 'Bilinmiyor'
-                ? item.unit || ''
-                : ''}
-            </Text>
-
-          </View>
-        ))}
-
-      </View>
-
-      <Text style={styles.footer}>
-        Galaxy Explorer
-      </Text>
-
+          <Text style={styles.value}>
+            {formatValue(detail.value)}
+            {formatValue(detail.value) !== 'Bilinmiyor'
+              ? detail.unit || ''
+              : ''}
+          </Text>
+        </View>
+      ))}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
     backgroundColor: '#101827',
+    padding: 16,
   },
-
-  header: {
-    padding: 30,
-    alignItems: 'center',
-    backgroundColor: '#1b293e',
-  },
-
-  planetName: {
+  title: {
     color: '#e5b94c',
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: 'bold',
+    textAlign: 'center',
+    marginVertical: 20,
   },
-
-  subtitle: {
-    color: '#aab5c5',
-    fontSize: 12,
-    marginTop: 10,
-    letterSpacing: 2,
+  saveButton: {
+    backgroundColor: '#e5b94c',
+    padding: 15,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginBottom: 20,
   },
-
-  detailsContainer: {
-    padding: 20,
+  removeButton: {
+    backgroundColor: '#7f2935',
   },
-
-  sectionTitle: {
-    color: '#ffffff',
-    fontSize: 21,
+  buttonText: {
+    color: '#101827',
     fontWeight: 'bold',
-    marginBottom: 15,
+    fontSize: 16,
   },
-
-  detailCard: {
-    backgroundColor: '#263247',
-    padding: 17,
-    borderRadius: 12,
+  card: {
+    backgroundColor: '#1e293b',
+    padding: 16,
+    borderRadius: 10,
     marginBottom: 12,
   },
-
-  detailLabel: {
+  label: {
     color: '#e5b94c',
-    fontSize: 13,
-    marginBottom: 7,
+    fontSize: 14,
+    marginBottom: 6,
   },
-
-  detailValue: {
+  value: {
     color: '#ffffff',
     fontSize: 17,
-    fontWeight: 'bold',
   },
-
-  footer: {
-    color: '#78869b',
-    textAlign: 'center',
-    padding: 20,
-  },
-
 });
