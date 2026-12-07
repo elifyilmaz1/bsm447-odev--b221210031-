@@ -14,65 +14,66 @@ import {
 
 import { getPlanets } from '../services/planetService';
 
-export default function PlanetListScreen({ navigation }) {
+import {
+  getSearchHistory,
+  addSearchHistory,
+} from '../storage/searchHistory';
 
+export default function PlanetListScreen({ navigation }) {
   const [planets, setPlanets] = useState([]);
   const [search, setSearch] = useState('');
+  const [searchHistory, setSearchHistory] = useState([]);
 
   const [nextUrl, setNextUrl] = useState(null);
-
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-
   const [error, setError] = useState('');
 
-  // İlk sayfayı yükle
+  const [totalCount, setTotalCount] = useState(0);
+  const [sortOrder, setSortOrder] = useState('az');
+
   useEffect(() => {
     loadInitialPlanets();
+    loadHistory();
   }, []);
+
+  async function loadHistory() {
+    const history = await getSearchHistory();
+    setSearchHistory(history);
+  }
 
   async function loadInitialPlanets() {
     try {
       setError('');
-      setLoading(true);
-
       const data = await getPlanets();
 
       setPlanets(data.planets);
+      setTotalCount(data.count);
       setNextUrl(data.next);
-
     } catch (err) {
-      setError('Gezegenler yüklenemedi. İnternet bağlantını kontrol et.');
+      setError('Gezegenler yüklenemedi.');
     } finally {
       setLoading(false);
     }
   }
 
-  // Sonraki 10 gezegeni yükle
   async function loadMorePlanets() {
     if (!nextUrl || loadingMore) return;
 
     try {
       setLoadingMore(true);
-
       const data = await getPlanets(nextUrl);
 
-      setPlanets(previous => [
-        ...previous,
-        ...data.planets,
-      ]);
-
+      setPlanets(previous => [...previous, ...data.planets]);
       setNextUrl(data.next);
-
     } catch (err) {
-      setError('Sonraki gezegenler yüklenemedi.');
+      setError('Diğer gezegenler yüklenemedi.');
     } finally {
       setLoadingMore(false);
     }
   }
 
-  // Listeyi yenile
   async function refreshPlanets() {
     try {
       setRefreshing(true);
@@ -81,80 +82,71 @@ export default function PlanetListScreen({ navigation }) {
       const data = await getPlanets();
 
       setPlanets(data.planets);
+      setTotalCount(data.count);
       setNextUrl(data.next);
-
     } catch (err) {
-      setError('Yenileme başarısız oldu.');
+      setError('Gezegenler yenilenemedi.');
     } finally {
       setRefreshing(false);
     }
   }
 
-  // Arama işlemi
-  const filteredPlanets = planets.filter(planet =>
-    planet.name.toLowerCase().includes(search.toLowerCase())
-  );
+  async function handleSearchSubmit() {
+    const value = search.trim();
 
-  // Her gezegen kartı
+    if (!value) return;
+
+    const updatedHistory = await addSearchHistory(value);
+    setSearchHistory(updatedHistory);
+  }
+
+  async function selectHistory(item) {
+    setSearch(item);
+
+    const updatedHistory = await addSearchHistory(item);
+    setSearchHistory(updatedHistory);
+  }
+
+const filteredPlanets = planets
+  .filter(planet =>
+    planet.name.toLowerCase().includes(search.toLowerCase())
+  )
+  .sort((a, b) => {
+    return sortOrder === 'az'
+      ? a.name.localeCompare(b.name)
+      : b.name.localeCompare(a.name);
+  });
   function renderPlanet({ item }) {
     return (
       <TouchableOpacity
-        style={styles.planetCard}
+        style={styles.card}
         onPress={() =>
-          navigation.navigate('PlanetDetail', {
-            planet: item,
-          })
+          navigation.navigate('PlanetDetail', { planet: item })
         }
       >
-        <View>
-          <Text style={styles.planetName}>
-            {item.name}
-          </Text>
+        <Text style={styles.planetName}>{item.name}</Text>
 
-          <Text style={styles.planetInfo}>
-            İklim: {item.climate}
-          </Text>
-        </View>
-
-        <Text style={styles.arrow}>›</Text>
+        <Text style={styles.climate}>
+          İklim: {item.climate === 'unknown'
+            ? 'Bilinmiyor'
+            : item.climate}
+        </Text>
       </TouchableOpacity>
     );
   }
 
-  // İlk yükleme
   if (loading) {
     return (
       <View style={styles.center}>
         <ActivityIndicator size="large" color="#e5b94c" />
-        <Text style={styles.message}>
-          Gezegenler yükleniyor...
-        </Text>
-      </View>
-    );
-  }
-
-  // Hata ekranı
-  if (error && planets.length === 0) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.message}>{error}</Text>
-
-        <TouchableOpacity
-          style={styles.button}
-          onPress={loadInitialPlanets}
-        >
-          <Text style={styles.buttonText}>Tekrar dene</Text>
-        </TouchableOpacity>
+        <Text style={styles.message}>Gezegenler yükleniyor...</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-
-      <Text style={styles.title}>
-        GALAXY EXPLORER
-      </Text>
+      <Text style={styles.title}>GALAXY EXPLORER</Text>
 
       <Text style={styles.subtitle}>
         Star Wars Gezegen Ansiklopedisi
@@ -163,19 +155,56 @@ export default function PlanetListScreen({ navigation }) {
       <TextInput
         style={styles.searchInput}
         placeholder="Gezegen ara..."
-        placeholderTextColor="#999"
+        placeholderTextColor="#94a3b8"
         value={search}
         onChangeText={setSearch}
+        onSubmitEditing={handleSearchSubmit}
+        returnKeyType="search"
       />
 
-      <Text style={styles.recordCount}>
-        {filteredPlanets.length} kayıt
-      </Text>
+      {searchHistory.length > 0 && (
+        <View style={styles.historyContainer}>
+          <Text style={styles.historyTitle}>Son 5 Arama</Text>
+
+          <View style={styles.historyList}>
+            {searchHistory.map((item, index) => (
+              <TouchableOpacity
+                key={`${item}-${index}`}
+                style={styles.historyChip}
+                onPress={() => selectHistory(item)}
+              >
+                <Text style={styles.historyText}>{item}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+
+  <View style={styles.toolbar}>
+  <Text style={styles.count}>
+    Gösterilen: {filteredPlanets.length} / Toplam: {totalCount}
+  </Text>
+
+  <TouchableOpacity
+    style={styles.sortButton}
+    onPress={() =>
+      setSortOrder(previous => previous === 'az' ? 'za' : 'az')
+    }
+  >
+    <Text style={styles.sortText}>
+      {sortOrder === 'az' ? 'A-Z ↑' : 'Z-A ↓'}
+    </Text>
+  </TouchableOpacity>
+</View>
+
+      {error !== '' && (
+        <Text style={styles.error}>{error}</Text>
+      )}
 
       <FlatList
         data={filteredPlanets}
-        renderItem={renderPlanet}
         keyExtractor={item => item.url}
+        renderItem={renderPlanet}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -189,136 +218,136 @@ export default function PlanetListScreen({ navigation }) {
           </Text>
         }
         ListFooterComponent={
-          <View style={styles.footer}>
-
-            {loadingMore && (
-              <ActivityIndicator
-                size="large"
-                color="#e5b94c"
-              />
-            )}
-
-            {error !== '' && (
-              <Text style={styles.message}>{error}</Text>
-            )}
-
-            {nextUrl && (
-              <TouchableOpacity
-                style={styles.button}
-                onPress={loadMorePlanets}
-                disabled={loadingMore}
-              >
-                <Text style={styles.buttonText}>
-                  {loadingMore ? 'Yükleniyor...' : 'Daha fazla'}
+          nextUrl ? (
+            <TouchableOpacity
+              style={styles.moreButton}
+              onPress={loadMorePlanets}
+              disabled={loadingMore}
+            >
+              {loadingMore ? (
+                <ActivityIndicator color="#101827" />
+              ) : (
+                <Text style={styles.moreButtonText}>
+                  Daha fazla
                 </Text>
-              </TouchableOpacity>
-            )}
-
-          </View>
+              )}
+            </TouchableOpacity>
+          ) : null
         }
       />
-
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
     backgroundColor: '#101827',
-    padding: 20,
+    padding: 16,
   },
-
   center: {
     flex: 1,
     backgroundColor: '#101827',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
   },
-
   title: {
     color: '#e5b94c',
     fontSize: 26,
     fontWeight: 'bold',
     textAlign: 'center',
-    marginTop: 15,
+    marginTop: 10,
   },
-
   subtitle: {
-    color: '#ffffff',
-    fontSize: 14,
+    color: '#cbd5e1',
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: 5,
     marginBottom: 20,
   },
-
   searchInput: {
-    backgroundColor: '#263247',
+    backgroundColor: '#1e293b',
     color: '#ffffff',
     padding: 14,
-    borderRadius: 12,
-    marginBottom: 15,
-    fontSize: 16,
-  },
-
-  recordCount: {
-    color: '#e5b94c',
-    fontSize: 14,
+    borderRadius: 10,
     marginBottom: 12,
   },
-
-  planetCard: {
-    backgroundColor: '#263247',
+  historyContainer: {
+    marginBottom: 12,
+  },
+  historyTitle: {
+    color: '#e5b94c',
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  historyList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  historyChip: {
+    backgroundColor: '#334155',
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+  },
+  historyText: {
+    color: '#ffffff',
+  },
+  count: {
+    color: '#cbd5e1',
+    marginBottom: 12,
+  },
+  card: {
+    backgroundColor: '#1e293b',
     padding: 18,
     borderRadius: 12,
     marginBottom: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
   },
-
   planetName: {
     color: '#ffffff',
     fontSize: 18,
     fontWeight: 'bold',
   },
-
-  planetInfo: {
-    color: '#b8c2d1',
-    fontSize: 13,
-    marginTop: 6,
+  climate: {
+    color: '#cbd5e1',
+    marginTop: 8,
   },
-
-  arrow: {
-    color: '#e5b94c',
-    fontSize: 28,
-  },
-
   message: {
-    color: '#ffffff',
+    color: '#cbd5e1',
     textAlign: 'center',
-    margin: 15,
+    marginTop: 20,
   },
-
-  footer: {
-    alignItems: 'center',
-    paddingVertical: 20,
+  error: {
+    color: '#f87171',
+    marginBottom: 10,
   },
-
-  button: {
+  moreButton: {
     backgroundColor: '#e5b94c',
-    paddingVertical: 13,
-    paddingHorizontal: 30,
+    padding: 14,
     borderRadius: 10,
-    marginTop: 10,
+    alignItems: 'center',
+    marginVertical: 15,
   },
-
-  buttonText: {
+  moreButtonText: {
     color: '#101827',
     fontWeight: 'bold',
-    fontSize: 15,
   },
+  toolbar: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 12,
+},
 
+sortButton: {
+  backgroundColor: '#e5b94c',
+  paddingVertical: 8,
+  paddingHorizontal: 14,
+  borderRadius: 8,
+},
+
+sortText: {
+  color: '#101827',
+  fontWeight: 'bold',
+},
 });

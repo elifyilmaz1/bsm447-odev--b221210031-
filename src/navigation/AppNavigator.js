@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useAppContext } from '../context/AppContext';
 
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -15,6 +16,8 @@ const Stack = createNativeStackNavigator();
 
 // Alt menü
 function MainTabs() {
+    const { savedPlanets } = useAppContext();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -53,11 +56,25 @@ function MainTabs() {
         options={{ title: 'Gezegenler' }}
       />
 
-      <Tab.Screen
-        name="Saved"
-        component={SavedScreen}
-        options={{ title: 'Kaydedilenler' }}
-      />
+<Tab.Screen
+  name="Saved"
+  component={SavedScreen}
+  options={{
+    title: 'Kaydedilenler',
+
+    tabBarBadge:
+      savedPlanets.length > 0
+        ? savedPlanets.length
+        : undefined,
+
+    tabBarBadgeStyle: {
+      backgroundColor: '#e5b94c',
+      color: '#101827',
+      fontWeight: 'bold',
+    },
+  }}
+/>
+      
     </Tab.Navigator>
   );
 }
