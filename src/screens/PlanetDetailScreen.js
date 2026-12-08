@@ -14,7 +14,18 @@ import { useAppContext } from '../context/AppContext';
 export default function PlanetDetailScreen({ route }) {
   const { planet } = route.params;
 
-  const { savedPlanets, savePlanet, removePlanet } = useAppContext();
+  const { savedPlanets, savePlanet, removePlanet, theme } = useAppContext();
+  const isDark = theme === 'dark';
+
+  const colors = {
+    background: isDark ? '#101827' : '#F3F5F8',
+    card: isDark ? '#1e293b' : '#FFFFFF',
+    text: isDark ? '#ffffff' : '#172033',
+    secondary: isDark ? '#cbd5e1' : '#667085',
+    gold: '#e5b94c',
+    remove: '#7f2935',
+    buttonText: '#101827',
+  };
 
   const isSaved = savedPlanets.some(
     item => item.url === planet.url
@@ -62,13 +73,18 @@ export default function PlanetDetailScreen({ route }) {
   ];
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.title}>{planet.name}</Text>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+    >
+      <Text style={[styles.title, { color: colors.gold }]}>
+        {planet.name}
+      </Text>
 
       <TouchableOpacity
         style={[
           styles.saveButton,
-          isSaved && styles.removeButton,
+          { backgroundColor: isSaved ? colors.remove : colors.gold },
         ]}
         onPress={() => {
           if (isSaved) {
@@ -78,16 +94,21 @@ export default function PlanetDetailScreen({ route }) {
           }
         }}
       >
-        <Text style={styles.buttonText}>
+        <Text style={[styles.buttonText, { color: colors.buttonText }]}>
           {isSaved ? '★ Kaydedilenlerden Çıkar' : '☆ Gezegeni Kaydet'}
         </Text>
       </TouchableOpacity>
 
       {details.map((detail, index) => (
-        <View key={index} style={styles.card}>
-          <Text style={styles.label}>{detail.label}</Text>
+        <View
+          key={index}
+          style={[styles.card, { backgroundColor: colors.card }]}
+        >
+          <Text style={[styles.label, { color: colors.gold }]}>
+            {detail.label}
+          </Text>
 
-          <Text style={styles.value}>
+          <Text style={[styles.value, { color: colors.text }]}>
             {formatValue(detail.value)}
             {formatValue(detail.value) !== 'Bilinmiyor'
               ? detail.unit || ''
@@ -102,44 +123,37 @@ export default function PlanetDetailScreen({ route }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#101827',
+  },
+  content: {
     padding: 16,
+    paddingBottom: 30,
   },
   title: {
-    color: '#e5b94c',
     fontSize: 28,
     fontWeight: 'bold',
     textAlign: 'center',
     marginVertical: 20,
   },
   saveButton: {
-    backgroundColor: '#e5b94c',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
     marginBottom: 20,
   },
-  removeButton: {
-    backgroundColor: '#7f2935',
-  },
   buttonText: {
-    color: '#101827',
     fontWeight: 'bold',
     fontSize: 16,
   },
   card: {
-    backgroundColor: '#1e293b',
     padding: 16,
     borderRadius: 10,
     marginBottom: 12,
   },
   label: {
-    color: '#e5b94c',
     fontSize: 14,
     marginBottom: 6,
   },
   value: {
-    color: '#ffffff',
     fontSize: 17,
   },
 });

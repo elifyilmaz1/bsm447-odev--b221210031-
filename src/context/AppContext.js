@@ -1,4 +1,3 @@
-
 import React, {
   createContext,
   useContext,
@@ -9,13 +8,14 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const SAVED_KEY = '@galaxy_explorer_saved_planets';
+const THEME_KEY = '@galaxy_explorer_theme';
 
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
   const [savedPlanets, setSavedPlanets] = useState([]);
   const [isReady, setIsReady] = useState(false);
-
+  const [theme, setTheme] = useState('dark');
   // Uygulama açıldığında kayıtlı gezegenleri yükle
   useEffect(() => {
     async function loadSavedPlanets() {
@@ -25,6 +25,11 @@ export function AppProvider({ children }) {
         if (storedData !== null) {
           setSavedPlanets(JSON.parse(storedData));
         }
+        const savedTheme = await AsyncStorage.getItem(THEME_KEY);
+
+if (savedTheme !== null) {
+  setTheme(savedTheme);
+}
       } catch (error) {
         console.log('Kayıtlı gezegenler yüklenemedi:', error);
       } finally {
@@ -76,7 +81,18 @@ export function AppProvider({ children }) {
       setSavedPlanets(savedPlanets);
     }
   }
+  // Temayı değiştir ve kaydet
+  async function toggleTheme() {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
 
+    setTheme(newTheme);
+
+    try {
+      await AsyncStorage.setItem(THEME_KEY, newTheme);
+    } catch (error) {
+      console.log('Tema kaydedilemedi:', error);
+    }
+  }
   return (
     <AppContext.Provider
       value={{
@@ -84,6 +100,8 @@ export function AppProvider({ children }) {
         savePlanet,
         removePlanet,
         isReady,
+        theme,
+        toggleTheme,
       }}
     >
       {children}
